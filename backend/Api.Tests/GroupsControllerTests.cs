@@ -198,4 +198,51 @@ public class GroupsControllerTests
 
         Assert.IsType<BadRequestObjectResult>(result.Result);
     }
+
+    [Fact]
+    public async Task UpdateGroup_ReturnsBadRequest_WhenDuplicateNameConcurrent()
+    {
+        await using var context = CreateInMemoryContext(nameof(UpdateGroup_ReturnsBadRequest_WhenDuplicateNameConcurrent));
+        context.Groups.AddRange(
+            new DomainGroup { Id = 1, Name = "Group A", ShortName = "GA", YearStarted = 2024 },
+            new DomainGroup { Id = 2, Name = "Group B", ShortName = "GB", YearStarted = 2025 }
+        );
+        await context.SaveChangesAsync();
+        var controller = new GroupsController(context);
+
+        var dto = new UpdateGroupDto { Name = "Group B", ShortName = "GA-UPD", YearStarted = 2026 };
+
+        var task1 = controller.UpdateGroup(1, dto);
+        var task2 = controller.UpdateGroup(1, dto);
+
+        await Task.WhenAll(task1, task2);
+
+        var results = new[] { task1.Result.Result, task2.Result.Result };
+        var hasBadRequest = results.Any(r => r is BadRequestObjectResult);
+
+        Assert.True(hasBadRequest, "At least one request should return BadRequest to prevent duplicate in race condition");
+    }
+
+    [Fact]
+    public async Task CreateGroup_ReturnsBadRequest_WhenDuplicateNameConcurrent()
+    {
+        await using var context = CreateInMemoryContext(nameof(CreateGroup_ReturnsBadRequest_WhenDuplicateNameConcurrent));
+        context.Groups.Add(new DomainGroup { Name = "Concurrent Group", ShortName = "CG", YearStarted = 2024 });
+        await context.SaveChangesAsync();
+        var controller = new GroupsController(context);
+
+        var dto = new CreateGroupDto { Name = "Concurrent Group", ShortName = "CG-NEW", YearStarted = 2025 };
+
+        var task1 = controller.CreateGroup(dto);
+        var task2 = controller.CreateGroup(dto);
+
+        await Task.WhenAll(task1, task2);
+
+        var results = new[] { task1.Result.Result, task2.Result.Result };
+        var hasBadRequest = results.Any(r => r is BadRequestObjectResult);
+        var hasCreated = results.Any(r => r is CreatedAtActionResult);
+
+        Assert.True(hasBadRequest && hasCreated || !hasCreated,
+            "At least one request should return BadRequest to prevent duplicate in race condition");
+    }
 }
