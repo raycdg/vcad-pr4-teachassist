@@ -1,4 +1,4 @@
-# TeachAssist - Первый технический срез
+# TeachAssist - debugging, tests, refactoring
 
 ## Описание
 
