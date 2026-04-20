@@ -43,6 +43,9 @@ public class GroupsController : ControllerBase
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
+        if (await _context.Groups.AnyAsync(g => g.Name == dto.Name))
+            return BadRequest(new { message = "Group with this name already exists." });
+
         var group = new DomainGroup
         {
             Name = dto.Name,
@@ -65,6 +68,9 @@ public class GroupsController : ControllerBase
         var group = await _context.Groups.FindAsync(id);
         if (group == null)
             return NotFound(new { message = $"Group with id {id} not found." });
+
+        if (await _context.Groups.AnyAsync(g => g.Name == dto.Name && g.Id != id))
+            return BadRequest(new { message = "Group with this name already exists." });
 
         group.Name = dto.Name;
         group.ShortName = dto.ShortName;
