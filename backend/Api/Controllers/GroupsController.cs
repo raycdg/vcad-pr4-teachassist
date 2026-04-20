@@ -43,8 +43,9 @@ public class GroupsController : ControllerBase
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        if (await _context.Groups.AnyAsync(g => g.Name == dto.Name))
-            return BadRequest(new { message = "Group with this name already exists." });
+        var uniquenessError = await ValidateGroupNameUniqueness(dto.Name, null);
+        if (uniquenessError != null)
+            return uniquenessError;
 
         var group = new DomainGroup
         {
@@ -69,8 +70,9 @@ public class GroupsController : ControllerBase
         if (group == null)
             return NotFound(new { message = $"Group with id {id} not found." });
 
-        if (await _context.Groups.AnyAsync(g => g.Name == dto.Name && g.Id != id))
-            return BadRequest(new { message = "Group with this name already exists." });
+        var uniquenessError = await ValidateGroupNameUniqueness(dto.Name, id);
+        if (uniquenessError != null)
+            return uniquenessError;
 
         group.Name = dto.Name;
         group.ShortName = dto.ShortName;
@@ -79,6 +81,18 @@ public class GroupsController : ControllerBase
 
         await _context.SaveChangesAsync();
         return Ok(MapToDto(group));
+    }
+
+    private async Task<ActionResult<GroupDto>?> ValidateGroupNameUniqueness(string name, int? excludeId)
+    {
+        var exists = excludeId.HasValue
+            ? await _context.Groups.AnyAsync(g => g.Name == name && g.Id != excludeId.Value)
+            : await _context.Groups.AnyAsync(g => g.Name == name);
+
+        if (exists)
+            return BadRequest(new { message = "Group with this name already exists." });
+
+        return null;
     }
 
     [HttpDelete("{id}")]
