@@ -167,4 +167,35 @@ public class GroupsControllerTests
         Assert.Equal("Group B", groups[1].Name);
         Assert.Equal("Group C", groups[2].Name);
     }
+
+    [Fact]
+    public async Task CreateGroup_ReturnsBadRequest_WhenNameExists()
+    {
+        await using var context = CreateInMemoryContext(nameof(CreateGroup_ReturnsBadRequest_WhenNameExists));
+        context.Groups.Add(new DomainGroup { Name = "Existing Group", ShortName = "EX", YearStarted = 2024 });
+        await context.SaveChangesAsync();
+        var controller = new GroupsController(context);
+
+        var dto = new CreateGroupDto { Name = "Existing Group", ShortName = "NG", YearStarted = 2025 };
+        var result = await controller.CreateGroup(dto);
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+    }
+
+    [Fact]
+    public async Task UpdateGroup_ReturnsBadRequest_WhenNameExists()
+    {
+        await using var context = CreateInMemoryContext(nameof(UpdateGroup_ReturnsBadRequest_WhenNameExists));
+        context.Groups.AddRange(
+            new DomainGroup { Id = 1, Name = "Group One", ShortName = "GO", YearStarted = 2024 },
+            new DomainGroup { Id = 2, Name = "Group Two", ShortName = "GT", YearStarted = 2025 }
+        );
+        await context.SaveChangesAsync();
+        var controller = new GroupsController(context);
+
+        var dto = new UpdateGroupDto { Name = "Group Two", ShortName = "GO-UPDATED", YearStarted = 2026 };
+        var result = await controller.UpdateGroup(1, dto);
+
+        Assert.IsType<BadRequestObjectResult>(result.Result);
+    }
 }
